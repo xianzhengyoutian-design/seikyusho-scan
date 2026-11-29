@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="請求書スキャン">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAC30lEQVR42u3cPU4jQRSF0bIFYgeICBJ2QGYWRILIvAk7Q2wJMnZAQsoWkBAZifmxkF3vlvt8MZrx2GdedXcVnp0vVk36rrm3QHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BIcEhOASH4BAcgkNwCA4dWkexr+z1cTmdj+Hieh34qmaBX8EwKRbJROZk+LePgWPKMgLfgbn3hY90HGQEvhtuZZWNw9jIfE9MDsEhOASH4BAcgkNwCA7BITgkOASH4BAcan41Ycsenj5GfNm3i7nJIcuK4BAcEhw67LuV4S77TQ7BITgkOASH4BAcgkNwCA7BITgEh5pd2eYMabOZbHIIDsEhOASH3K04Q2pyCA7BITgkOASH4BAcgkNwCA7BITjU7Mo2Z0ibM6QSHIJDcAgOuVtxhtTkEByCQ3DIBan20fvz6e8/cHz1BgcTf/xkmhI4ykzkK4EjgsUPf9TSBSkZ3/dyvzY5sPjDx+Xd0uQgI2uEwJEuo9AHHAPIqPLhDOl/ujk5K/l7X+7XPa8/TI5hZPSfH3CMJKOzDzgEx6GMjZ7DA47xZHTz4Qzp9veulhVlPNVIGB5wyMZbr3bykKp8P9bkGHtN6cAIDllW8v6XV53SMDni1pTN+b+rFWF/KwsclVcGIReecIReMyb7gKP+biLWBxyCQ3AIDsHRJrHVEvs0DI5iH8nPSeGo9BH+BB2O1uebVTYd7ErG/oTZeBvsqIfJITgmtrIMN40sK+3AvnHF5BAcVpbSK9wIHBfXa/5MDsNjpBvjFBxDDI8cH30emQRNDouLZWVsHwnDo9uT1rhrDj5ynsHPzherzM/g9XHpdyRrd2dycTQPQ6v37dzKjvFplezowjHAZ1a1129ZiV5iao+AmBy5n2L54SCTI3GEhJwZgyNISdo5QjjqlcSeLYVDLkgFh+AQHIJDcAgOwSE4BIcEh+AQHIJDcAgOwSE4BIfgkL76BAoRwTSkvS+2AAAAAElFTkSuQmCC">
+<title>請求書スキャン</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif; background: #f5f7fa; color: #1a1a1a; text-align: center;
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh; box-sizing: border-box;
+    padding: max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  #view { flex: 1; min-height: 0; position: relative; background: #222; border-radius: 12px; overflow: hidden; }
+  #video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #msg { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+    color: #fff; font-size: 17px; padding: 16px; line-height: 1.6; }
+  #msg button { font-size: 18px; padding: 12px 22px; border-radius: 10px; border: 2px solid #fff; background: transparent; color: #fff; }
+  #status { margin: 8px 0 2px; font-size: 16px; min-height: 1.4em; }
+  #count { font-size: 15px; color: #333; margin-bottom: 6px; }
+  ul { list-style: none; padding: 0; margin: 0 0 8px; text-align: left; max-height: 72px; overflow-y: auto; }
+  li { background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 4px 10px; margin: 3px 0; font-size: 14px; }
+  .ok { color: #166534; } .ng { color: #b91c1c; } .wait { color: #92400e; }
+  #shoot { display: block; width: 100%; flex-shrink: 0; padding: 26px 0; font-size: 26px; font-weight: bold;
+    background: #dbeafe; color: #1e3a8a; border: 3px solid #1e3a8a; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
+  #shoot:active { background: #bfdbfe; }
+  #shoot:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<h1>請求書スキャン</h1>
+<div id="view">
+  <video id="video" autoplay playsinline muted></video>
+  <div id="flash"></div>
+  <div id="msg"><div id="msgText">カメラを起動しています…</div></div>
+</div>
+<div id="status"></div>
+<div id="count">送信済み:0枚</div>
+<ul id="list"></ul>
+<button id="shoot" disabled>📷 撮影する</button>
+
+<script>
+// 写真の送り先(Apps Script「請求書スキャン」のウェブアプリ。写真は「請求書_未処理」フォルダに保存される)
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyl4BQzrNUbHtpENsfC8KN0lxwXMoh_cuKrYC5HU04ArDajEqUsHRuwI5W38n2IRkvI/exec';
+const MAX = 3000, QUALITY = 0.9;
+
+let sent = 0, seq = 0, stream = null, live = false;
+const video = document.getElementById('video');
+const msg = document.getElementById('msg');
+const msgText = document.getElementById('msgText');
+const shoot = document.getElementById('shoot');
+
+function setStatus(t) { document.getElementById('status').textContent = t; }
+function showMsg(text, withButton) {
+  msg.style.display = 'flex';
+  msgText.textContent = text;
+  const old = msg.querySelector('button');
+  if (old) old.remove();
+  if (withButton) {
+    const b = document.createElement('button');
+    b.textContent = 'カメラを起動する';
+    b.onclick = startCamera;
+    msg.appendChild(b);
+  }
+}
+
+async function startCamera() {
+  showMsg('カメラを起動しています…', false);
+  try {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    live = true;
+    shoot.disabled = false;
+    msg.style.display = 'none';
+    setStatus('請求書全体を映して「撮影する」を押してください');
+  } catch (e) {
+    live = false;
+    shoot.disabled = true;
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    showMsg(denied
+      ? 'カメラの使用が許可されていません。下のボタンを押し、「許可」を選んでください。'
+      : 'カメラを起動できませんでした。下のボタンでもう一度お試しください。', true);
+    setStatus('');
+  }
+}
+
+// アプリを切り替えて戻ってきたらカメラを再開する
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const t = stream && stream.getVideoTracks()[0];
+  if (!t || t.readyState === 'ended' || video.paused) startCamera();
+});
+
+shoot.onclick = () => {
+  if (!live || !video.videoWidth) { startCamera(); return; }
+  flash();
+  send(grab());
+};
+
+function grab() {
+  let w = video.videoWidth, h = video.videoHeight;
+  const s = Math.min(1, MAX / Math.max(w, h));
+  w = Math.round(w * s); h = Math.round(h * s);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(video, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', QUALITY);
+}
+
+async function send(dataUrl) {
+  const n = ++seq;
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="wait">' + n + '枚目:送信中…</span>';
+  document.getElementById('list').prepend(li);
+  setStatus('送信中です。続けて撮影できます');
+  try {
+    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: dataUrl });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'error');
+    sent++;
+    li.innerHTML = '<span class="ok">' + n + '枚目:送信しました</span>';
+    document.getElementById('count').textContent = '送信済み:' + sent + '枚';
+    setStatus('送信しました。次の請求書を撮影できます');
+  } catch (e) {
+    li.innerHTML = '<span class="ng">' + n + '枚目:送信に失敗しました。もう一度撮影してください</span>';
+    setStatus('送信に失敗しました。電波の良い所でもう一度撮影してください');
+  }
+}
+
+function flash() {
+  const f = document.getElementById('flash');
+  f.style.transition = 'none'; f.style.opacity = '0.8';
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity .3s'; f.style.opacity = '0'; }));
+}
+
+startCamera();
+</script>
+</body>
+</html>
